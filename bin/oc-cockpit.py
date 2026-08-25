@@ -29,13 +29,13 @@ STATE_F = f"{HOME}/.config/opencode/.cockpit-state.json"
 
 LANES = [
     ("control", "ox-alpha"),
-    ("work", "th-orchestrator"),
+    ("tensorhost", "th-orchestrator"),
     ("homelab", "homelab-orchestrator"),
     ("personal", "org-orchestrator"),
     ("hands-off", "auto"),
 ]
 # headless capacity replicas (Codex dispatch targets) shown in the POOL section
-POOL_LANES = ("work", "homelab", "personal")
+POOL_LANES = ("tensorhost", "homelab", "personal")
 ACTIVE_SECS = 60        # newest assistant generation produced tokens within this = working
 STALL_SECS = 300
 UNANSWERED_SECS = 150
@@ -238,20 +238,7 @@ def emit(st, kind, key, label, msg):
     for kk in stale:
         del noted[kk]
     PENDING_NOTIFY.append(f"NOTIFY|{kind}|{label}|{msg}")
-    RECENT_EVENTS.append(f"{kind} {label}: {msg}")
     return True
-
-
-# Rolling tail of fleet events, appended to revival nudges so revived
-# instances get a "while you were out" brief instead of waking blind.
-RECENT_EVENTS = []
-
-
-def recent_events_tail():
-    if not RECENT_EVENTS:
-        return ""
-    lines = [f"  - {e}" for e in RECENT_EVENTS[-4:]]
-    return ("\n\nWhile you were out (recent fleet events):\n" + "\n".join(lines))
 
 
 def ledger_workers():
@@ -342,9 +329,6 @@ def last_msg(sid, fallback_ms):
 
 
 def zombie_p(sid):
-    """True when the server still holds the session 'busy' but its newest
-    message has made no progress for STALL_SECS — a provider-killed turn
-    whose queue blocks every future prompt until aborted."""
     statuses = get("/session/status") or {}
     if (statuses.get(sid) or {}).get("type") != "busy":
         return False
@@ -407,8 +391,7 @@ def nudge(sid, label, reason, st, alerts):
     ok = post_async(sid,
         f"COCKPIT RESUME NUDGE — you went quiet with unfinished work ({reason}). "
         "Resume immediately: finish your remaining todos / answer the pending "
-        "message. If you are genuinely blocked, reply stating the exact blocker."
-        + recent_events_tail())
+        "message. If you are genuinely blocked, reply stating the exact blocker.")
     if ok:
         if fast_mode:
             st[sid] = {"count": count, "ts": now, "fast": fast + 1}
@@ -465,21 +448,26 @@ def health_bits(sid, label, updated_ms, alerts, st, allow_nudge=True,
             if not stale:
                 return "working", f"{G}● THINKING{R}", age
             return "idle", f"{Y}◌ thinking but no output {fmt_age(r_age)}{R}", age
-        if not _busy and r_age_s > DEAD_TURN_SECS:
-            if queue_depth(sid) > 0:
-                # A command is queued but the turn hasn't started yet (provider
-                # latency) — the old unfinished message is stale, not a corpse.
-                return "idle", f"{C}◌ resume queued — starting{R}", age
-            # Interrupted/aborted/crashed: the turn will never complete on its
-            # own and the server is not even running it. Resume immediately —
-            # no spinner patience applies to a corpse.
-            reason = "your turn was interrupted mid-flight and never finished — resume in place"
-            sig = nudge(sid, label, reason, st, alerts)
-            emit(st, "DEAD", sid, label, f"interrupted turn {fmt_age(r_age)} ago; nudge sent")
-            return "silent", sig, age
         if not _busy:
-            if queue_depth(sid) > 0:
-                return "idle", f"{C}◌ resume queued — starting{R}", age
+            # busy-flag gaps: opencode can drop 'busy' between a tool command
+            # finishing and the next assistant token. A tool part in the last
+            # message means the turn is mid-flow — alive, whatever status says.
+            _m = get(f"/session/{sid}/message?limit=1")
+            _parts = ((_m or [{}])[-1]).get("parts") or []
+            _has_tool = any(p.get("type") == "tool" for p in _parts)
+            if _has_tool:
+                return "working", f"{G}● tool flow — continuing{R}", age
+            if r_age_s > DEAD_TURN_SECS:
+                if queue_depth(sid) > 0:
+                    # Command queued, turn not started yet (provider latency) —
+                    # the old unfinished message is stale, not a corpse.
+                    return "idle", f"{C}◌ resume queued — starting{R}", age
+                # Interrupted/aborted/crashed: the turn will never complete on
+                # its own. Resume immediately — no patience applies to a corpse.
+                reason = "your turn was interrupted mid-flight and never finished — resume in place"
+                sig = nudge(sid, label, reason, st, alerts)
+                emit(st, "DEAD", sid, label, f"interrupted turn {fmt_age(r_age)} ago; nudge sent")
+                return "silent", sig, age
             # just-interrupted but too fresh to judge — show it honestly
             return "idle", f"{Y}◌ interrupted {fmt_age(r_age)} ago{R}", age
         reason = "your turn appears frozen mid-generation with no output — resume in place"

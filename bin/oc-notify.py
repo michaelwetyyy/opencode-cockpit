@@ -338,36 +338,19 @@ class Watch:
         n = len(self.state["seen"])
         print(f"oc-notify watch: seeded {n} seen; {len(fresh)} missed during "
               f"downtime", flush=True)
-        # WELCOME BACK: aggregate everything missed into ONE digest per
-        # owning orchestrator instead of N separate pushes.
-        by_parent = {}
+        # Downtime events are marked seen silently: history belongs to
+        # history. Live detection resumes from here.
         max_ts = self.state["wm"]
-        for s, m in fresh:
+        for _s, m in fresh:
             mi = m.get("info", {})
             with self.lock:
                 self.state["seen"].add(mi.get("id"))
                 ts = int(((mi.get("time") or {}).get("completed")) or 0)
                 if ts > max_ts:
                     max_ts = ts
-                self.state["sessions"][s["id"]] = max(
-                    int(self.state["sessions"].get(s["id"], 0)), ts)
-            title = s.get("title") or s["id"][:16]
-            snippet = snippet_of(m) or "(no text)"
-            if s.get("id") in callbacks:
-                self.deliver(s, title, snippet, "DONE", m.get("info") or {})
-                continue
-            by_parent.setdefault(s.get("parentID"), []).append(
-                f"- {title}: {snippet[:120]}")
         if fresh:
             self.state["wm"] = max_ts
             save_state(self.state)
-        for parent, items in by_parent.items():
-            if not parent:
-                continue
-            mac_notify("welcome back",
-                       f"{len(items)} worker event(s) while you were away")
-            push_parent(parent, "[oc-notify] WELCOME BACK — while you were "
-                                "away:\n" + "\n".join(items[:10]))
 
     def sweep_once(self):
         """REST-poll pass. NOTE: the server's /event SSE stream currently
