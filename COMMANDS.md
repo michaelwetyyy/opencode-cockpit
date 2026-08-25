@@ -37,7 +37,7 @@ in `~/.config/opencode/bin/`. Server: `:4096`, auth = `opencode:<.serve-auth>`.
 
 | Command | What it does |
 |---|---|
-| `oc-dispatch-pool.sh <tensorhost\|homelab\|personal> <prompt...>` | Route a task to one idle capacity slot (-2/-3) of that workspace |
+| `oc-dispatch-pool.sh <work\|homelab\|personal> <prompt...>` | Route a task to one idle capacity slot (-2/-3) of that workspace |
 | `oc-dispatch.sh <sid> <prompt...>` | Fire a prompt at one specific session (records codex callback if applicable) |
 
 ## Hygiene
