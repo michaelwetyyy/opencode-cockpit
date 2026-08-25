@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# oc-fleet: one front door for fleet status + revival.
+#
+#   oc-fleet status            human cockpit render
+#   oc-fleet check <title>     JSON status for one agent (via oc-check.py)
+#   oc-fleet renudge [dry]     list nudges-exhausted agents; without "dry",
+#                              reset counters and re-nudge them all
+#   oc-fleet nudge <title>     force one revival push to a specific agent
+set -euo pipefail
+BIN="$HOME/.config/opencode/bin"
+cmd="${1:-status}"; shift || true
+
+case "$cmd" in
+  status)
+    exec python3 "$BIN/oc-cockpit.py" live 4096 ;;
+  check)
+    exec python3 "$BIN/oc-check.py" "$1" --json ;;
+  renudge)
+    python3 "$BIN/oc-nudge.py"
+    if [ "${1:-}" != "dry" ]; then
+      printf 'Send revivals to ALL listed agents? [y/N] '
+      read -r ans
+      [ "$ans" = "y" ] && exec python3 "$BIN/oc-nudge.py" --send
+      echo "aborted"
+    fi ;;
+  nudge)
+    exec python3 "$BIN/oc-nudge.py" --send "$1" ;;
+  *)
+    grep '^#' "$0" | sed 's/^# \{0,1\}//' ; exit 1 ;;
+esac
