@@ -14,7 +14,6 @@ Long-running agent fleets die quietly: a model returns an empty generation, an o
 - **Spinner-truth states** — `● WORKING`, `● THINKING` (server-busy-gated), `◌ interrupted`, corpse detection via `/session/status`
 - **Hard-interrupt + fast-retry** — aborted corpses never clog queues; provider dead-windows get punched with 60s retry bursts that spare the escalation budget
 - **Push-based delegation feedback** — worker completions route to their owning orchestrator session (`parentID` routing), so routers wake exactly when their workers finish
-- **Welcome-back digests** — instances revived mid-task receive "while you were out" context instead of waking blind
 - **Escalation ladder** — revive → dedup → hard restart → honest `STUCK (needs operator)`
 
 ## Components
@@ -34,6 +33,10 @@ Long-running agent fleets die quietly: a model returns an empty generation, an o
 | `oc-watchdog.py`, `oc-kicker.py`, `oc-model.sh`, `oc-flip-auth.sh` | Support cast |
 
 See [COMMANDS.md](COMMANDS.md) for the full reference.
+
+## Setup
+
+**Seamless (agent-driven):** open an opencode session on the target machine and paste [AGENT_SETUP.md](AGENT_SETUP.md) — your agent installs, configures and verifies everything.
 
 ## Quick start
 
