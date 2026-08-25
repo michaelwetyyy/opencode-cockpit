@@ -29,13 +29,13 @@ STATE_F = f"{HOME}/.config/opencode/.cockpit-state.json"
 
 LANES = [
     ("control", "ox-alpha"),
-    ("tensorhost", "th-orchestrator"),
+    ("work", "th-orchestrator"),
     ("homelab", "homelab-orchestrator"),
     ("personal", "org-orchestrator"),
     ("hands-off", "auto"),
 ]
 # headless capacity replicas (Codex dispatch targets) shown in the POOL section
-POOL_LANES = ("tensorhost", "homelab", "personal")
+POOL_LANES = ("work", "homelab", "personal")
 ACTIVE_SECS = 60        # newest assistant generation produced tokens within this = working
 STALL_SECS = 300
 UNANSWERED_SECS = 150

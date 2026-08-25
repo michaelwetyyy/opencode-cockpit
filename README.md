@@ -32,7 +32,9 @@ Long-running agent fleets die quietly: a model returns an empty generation, an o
 | `oc-prune.py` | Rotated-out worker hygiene (dry-run by default) |
 | `oc-watchdog.py`, `oc-kicker.py`, `oc-model.sh`, `oc-flip-auth.sh` | Support cast |
 
-See [COMMANDS.md](COMMANDS.md) for the full reference.
+**Setup**: paste the prompt from [AGENT_SETUP.md](AGENT_SETUP.md) into an opencode session — or follow the manual steps there.
+
+See [COMMANDS.md](COMMANDS.md) for the full command reference.
 
 ## Setup
 
