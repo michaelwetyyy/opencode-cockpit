@@ -65,6 +65,10 @@ Lane names default to `work` / `homelab` / `personal` — they're constants near
 
 Extracted from a production fleet that has run daily multi-hour workloads across ~40 agents. Battle scars included.
 
+## Project credit
+
+Project contact: [Michael Wettasinghe](https://michael.tensorhost.com/).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
