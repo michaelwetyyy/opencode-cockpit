@@ -56,9 +56,7 @@ FAST_RETRY_BURST = 3     # fast attempts before falling back to NUDGE_SPACING;
 # user-role messages starting with these are machine-injected, not turns
 TURN_NOISE_PREFIXES = ("COCKPIT RESUME NUDGE", "FLEET NOTICE")
 
-DEFAULT_MODEL = "opencode/x-preview-f-free"          # fallback if GET /config fails
-FLEET_MODEL = DEFAULT_MODEL                          # live fleet default, set in main()
-MODEL_TAG = DEFAULT_MODEL.split("/", 1)[-1]          # derived from FLEET_MODEL in main()
+FLEET_MODEL = ""  # Unknown until this render receives a usable configuration.
 NOTIFY_SUPPRESS_SECS = 900   # repeats of the same kind:key suppressed within
 NOTIFY_PRUNE_SECS = 86400    # notification dedup keys forgotten after
 SAMPLE_CAP = 90              # per-lane activity samples kept in state
@@ -176,25 +174,35 @@ def session_model(s):
     Shape observed on the wire: {"providerID": ..., "id"/"modelID": ...};
     older builds may carry a plain "provider/model" string instead.
     """
-    m = s.get("model")
+    m = s.get("model") if isinstance(s, dict) else None
     if isinstance(m, dict):
-        mid = m.get("id") or m.get("modelID") or m.get("model") or ""
+        mid = m.get("id") or m.get("modelID") or m.get("model")
         prov = m.get("providerID") or m.get("provider") or ""
-        full = f"{prov}/{mid}" if prov and mid else (mid or json.dumps(m))
-        return full, mid
-    if isinstance(m, str):
-        parts = m.split("/", 1)
-        return m, (parts[1] if len(parts) > 1 else m)
-    return "", ""
+        if not isinstance(mid, str) or not isinstance(prov, str) or not mid.strip():
+            return "", ""
+        m = f"{prov.strip()}/{mid.strip()}" if prov.strip() else mid
+    if not isinstance(m, str):
+        return "", ""
+    parts = [part.strip() for part in m.split("/", 1)]
+    if not all(parts):
+        return "", ""
+    return "/".join(parts), parts[-1]
 
 
 def drift_bit(s):
-    """Yellow ⚠ <short_model> when the session drifted off the fleet default."""
+    """Compare exact IDs, including the provider when both sides supply one."""
     full, mid = session_model(s)
-    if not full or MODEL_TAG in full:
-        return ""
-    short = mid or full
-    return f" {Y}⚠ {short}{R}"
+    if not FLEET_MODEL or not full:
+        return f" {D}model unknown{R}"
+    if "/" in full and "/" in FLEET_MODEL:
+        if full == FLEET_MODEL:
+            return ""
+        label = full if mid == FLEET_MODEL.split("/", 1)[1] else mid
+    else:
+        if mid == FLEET_MODEL.split("/", 1)[-1]:
+            return ""
+        label = mid
+    return f" {Y}⚠ {label}{R}"
 
 
 def progress_bar(open_n, total):
@@ -813,13 +821,10 @@ def render_board(by_title, children_of, by_id, alerts, st):
 
 
 def main():
-    global FLEET_MODEL, MODEL_TAG, _STATUS
+    global FLEET_MODEL, _STATUS
     st = load_state()
     cfg = get("/config")
-    m = (cfg or {}).get("model")
-    if isinstance(m, str) and m.strip():
-        FLEET_MODEL = m.strip()
-    MODEL_TAG = FLEET_MODEL.split("/", 1)[-1]
+    FLEET_MODEL, _ = session_model(cfg)
     sessions = get("/session")
     if sessions is None:
         print(f"  ({RED}backend :{PORT} unreachable{R} — oc-rig starts it, or: opencode serve --port {PORT})")
